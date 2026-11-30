@@ -2530,7 +2530,11 @@ struct AgentMeterPanel: View {
                 footerShortcutItem(key: "⏎", label: en ? "Approve/Open" : "放行/跳转", dark: dark)
                 footerShortcutItem(key: "/", label: en ? "Reply" : "回复", dark: dark)
                 footerShortcutItem(key: "P", label: en ? "PiP" : "画中画", dark: dark)
-                footerShortcutItem(key: "⌥↵", label: en ? "Urgent" : "直达紧急", dark: dark)
+                footerShortcutItem(
+                    key: model.jumpToMostUrgentShortcut.displayString,
+                    label: en ? "Urgent" : "直达紧急",
+                    dark: dark
+                )
             }
             Spacer(minLength: 4)
             FlatIconButton(icon: "power", size: 22, iconSize: 11, tooltip: en ? "Quit Agent Meter" : "退出应用") {
@@ -3545,6 +3549,13 @@ private struct AgentMeterSettings: View {
     @Namespace private var appearanceNamespace
     @Namespace private var languageNamespace
     @Namespace private var terminalHostNamespace
+    @State private var recordingShortcut: GlobalShortcutAction?
+    @State private var shortcutError: String?
+
+    private enum GlobalShortcutAction: Equatable {
+        case togglePanel
+        case jumpToMostUrgent
+    }
 
     var body: some View {
         let en = model.language == .english
@@ -3595,8 +3606,8 @@ private struct AgentMeterSettings: View {
                         Text(en ? "Global Shortcuts" : "全局快捷键")
                             .font(.callout.weight(.medium))
                         Text(en
-                            ? "⌥ + Space to toggle panel · ⌥ + Return to jump to most urgent session"
-                            : "⌥ + Space 唤起或收起面板 · ⌥ + Return 跳转到最紧急会话"
+                            ? "Customize shortcuts for the panel and most urgent session."
+                            : "自定义打开面板和跳转到最紧急会话的快捷键。"
                         )
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -3615,6 +3626,55 @@ private struct AgentMeterSettings: View {
                                 }
                             )
                         }
+                }
+
+                VStack(spacing: 8) {
+                    globalShortcutRow(
+                        title: en ? "Toggle Panel" : "切换面板",
+                        action: .togglePanel,
+                        shortcut: model.togglePanelShortcut,
+                        en: en
+                    )
+                    globalShortcutRow(
+                        title: en ? "Jump to Most Urgent" : "跳转到最紧急会话",
+                        action: .jumpToMostUrgent,
+                        shortcut: model.jumpToMostUrgentShortcut,
+                        en: en
+                    )
+                }
+
+                Text(en
+                    ? "Click a shortcut and press a key combination with at least one modifier. Escape cancels."
+                    : "点击快捷键后按下至少包含一个修饰键的组合键。按 Escape 取消。"
+                )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if let shortcutError {
+                    Text(shortcutError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                if model.globalHotkeyRegistrationFailed {
+                    Text(en
+                        ? "A shortcut could not be registered. It may be in use by macOS or another app."
+                        : "快捷键注册失败，可能已被 macOS 或其他应用占用。"
+                    )
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                HStack {
+                    Spacer()
+                    Button(en ? "Restore Defaults" : "恢复默认") {
+                        recordingShortcut = nil
+                        shortcutError = nil
+                        model.resetGlobalHotKeyShortcuts()
+                    }
+                    .font(.caption.weight(.medium))
+                    .buttonStyle(.plain)
+                    .foregroundStyle(FlatPalette.blue)
                 }
             }
             .padding(16)
@@ -3759,6 +3819,52 @@ private struct AgentMeterSettings: View {
             }
             .padding(16)
             .modifier(FlatCardSurface())
+        }
+    }
+
+    private func globalShortcutRow(
+        title: String,
+        action: GlobalShortcutAction,
+        shortcut: GlobalHotKeyShortcut,
+        en: Bool
+    ) -> some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(.caption)
+            Spacer(minLength: 8)
+            GlobalHotKeyRecorder(
+                shortcut: shortcut,
+                isRecording: recordingShortcut == action,
+                recordingPrompt: en ? "Press shortcut…" : "按下快捷键…",
+                onStartRecording: {
+                    shortcutError = nil
+                    recordingShortcut = action
+                },
+                onCapture: { capturedShortcut in
+                    updateGlobalShortcut(capturedShortcut, for: action)
+                },
+                onCancel: {
+                    recordingShortcut = nil
+                }
+            )
+        }
+    }
+
+    private func updateGlobalShortcut(_ shortcut: GlobalHotKeyShortcut, for action: GlobalShortcutAction) {
+        recordingShortcut = nil
+
+        let otherShortcut = action == .togglePanel ? model.jumpToMostUrgentShortcut : model.togglePanelShortcut
+        guard !shortcut.conflicts(with: otherShortcut) else {
+            let en = model.language == .english
+            shortcutError = en ? "Choose a different shortcut for each action." : "两个操作不能使用相同的快捷键。"
+            return
+        }
+
+        shortcutError = nil
+        if action == .togglePanel {
+            model.togglePanelShortcut = shortcut
+        } else {
+            model.jumpToMostUrgentShortcut = shortcut
         }
     }
 

@@ -8,10 +8,13 @@ final class GlobalHotKeyManager {
 
     var onTogglePanel: (@MainActor () -> Void)?
     var onJumpMostUrgent: (@MainActor () -> Void)?
+    var onRegistrationStatusChanged: (@MainActor (Bool) -> Void)?
 
     private var eventHandlerRef: EventHandlerRef?
     private var toggleHotKeyRef: EventHotKeyRef?
     private var jumpHotKeyRef: EventHotKeyRef?
+    private var togglePanelShortcut = GlobalHotKeyShortcut.defaultTogglePanel
+    private var jumpToMostUrgentShortcut = GlobalHotKeyShortcut.defaultJumpToMostUrgent
 
     // Signature 'AGMT' = 0x41474D54
     private static let signature: OSType = 0x4147_4D54
@@ -20,11 +23,22 @@ final class GlobalHotKeyManager {
 
     private init() {}
 
+    func configure(
+        enabled: Bool,
+        togglePanelShortcut: GlobalHotKeyShortcut,
+        jumpToMostUrgentShortcut: GlobalHotKeyShortcut
+    ) {
+        self.togglePanelShortcut = togglePanelShortcut
+        self.jumpToMostUrgentShortcut = jumpToMostUrgentShortcut
+        setEnabled(enabled)
+    }
+
     func setEnabled(_ enabled: Bool) {
         if enabled {
             registerHotKeys()
         } else {
             unregisterHotKeys()
+            onRegistrationStatusChanged?(false)
         }
     }
 
@@ -66,7 +80,7 @@ final class GlobalHotKeyManager {
             return noErr
         }
 
-        InstallEventHandler(
+        let handlerStatus = InstallEventHandler(
             GetApplicationEventTarget(),
             callback,
             1,
@@ -74,28 +88,31 @@ final class GlobalHotKeyManager {
             nil,
             &eventHandlerRef
         )
+        guard handlerStatus == noErr else {
+            onRegistrationStatusChanged?(true)
+            return
+        }
 
-        // 1. ⌥ + Space (Option + Space): Toggle panel open/close
         let toggleID = EventHotKeyID(signature: Self.signature, id: Self.toggleHotKeyID)
-        RegisterEventHotKey(
-            UInt32(kVK_Space),
-            UInt32(optionKey),
+        let toggleStatus = RegisterEventHotKey(
+            togglePanelShortcut.keyCode,
+            togglePanelShortcut.modifiers,
             toggleID,
             GetApplicationEventTarget(),
             0,
             &toggleHotKeyRef
         )
 
-        // 2. ⌥ + Return (Option + Return): Jump straight to the #1 most urgent Agent session
         let jumpID = EventHotKeyID(signature: Self.signature, id: Self.jumpHotKeyID)
-        RegisterEventHotKey(
-            UInt32(kVK_Return),
-            UInt32(optionKey),
+        let jumpStatus = RegisterEventHotKey(
+            jumpToMostUrgentShortcut.keyCode,
+            jumpToMostUrgentShortcut.modifiers,
             jumpID,
             GetApplicationEventTarget(),
             0,
             &jumpHotKeyRef
         )
+        onRegistrationStatusChanged?(toggleStatus != noErr || jumpStatus != noErr)
     }
 
     func unregisterHotKeys() {

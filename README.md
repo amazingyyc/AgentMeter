@@ -28,8 +28,8 @@ A native macOS menu bar CLI Agent monitor for **[Rex](https://www.superlogical.c
 
 | Shortcut | Action |
 | :--- | :--- |
-| `⌥ + Space` (`Option + Space`) | Toggle Agent Meter menu bar panel |
-| `⌥ + Return` (`Option + Return`) | Jump straight to the #1 most urgent agent session |
+| `⌥ + Space` (`Option + Space`, default) | Toggle Agent Meter menu bar panel; customizable in Settings |
+| `⌥ + Return` (`Option + Return`, default) | Jump straight to the #1 most urgent agent session; customizable in Settings |
 | `↑` / `↓` | Select previous / next session item in the open panel |
 | `←` / `→` | Switch between `All` / `Active` / `Done` filter tabs (or agent filters in New / History view) |
 | `Return ⏎` | Approve pending permission (`Confirm` state) or jump to the selected terminal session |

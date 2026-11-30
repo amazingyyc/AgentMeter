@@ -53,7 +53,20 @@ final class AgentMeterModel {
     var globalHotkeysEnabled: Bool {
         didSet {
             UserDefaults.standard.set(globalHotkeysEnabled, forKey: "globalHotkeysEnabled")
-            onGlobalHotkeysPreferenceChanged?(globalHotkeysEnabled)
+            notifyGlobalHotkeysPreferenceChanged()
+        }
+    }
+    var globalHotkeyRegistrationFailed = false
+    var togglePanelShortcut: GlobalHotKeyShortcut {
+        didSet {
+            persistGlobalHotKeyShortcut(togglePanelShortcut, forKey: "togglePanelShortcut")
+            notifyGlobalHotkeysPreferenceChanged()
+        }
+    }
+    var jumpToMostUrgentShortcut: GlobalHotKeyShortcut {
+        didSet {
+            persistGlobalHotKeyShortcut(jumpToMostUrgentShortcut, forKey: "jumpToMostUrgentShortcut")
+            notifyGlobalHotkeysPreferenceChanged()
         }
     }
     var launchAtLoginEnabled: Bool {
@@ -102,7 +115,9 @@ final class AgentMeterModel {
     @ObservationIgnored private var hasSeededDemoQueue = false
     @ObservationIgnored private var hasDemoConfirmItem = false
     @ObservationIgnored private var sleepAssertionID: IOPMAssertionID = IOPMAssertionID(0)
-    @ObservationIgnored var onGlobalHotkeysPreferenceChanged: (@MainActor (Bool) -> Void)?
+    @ObservationIgnored var onGlobalHotkeysPreferenceChanged: (
+        @MainActor (Bool, GlobalHotKeyShortcut, GlobalHotKeyShortcut) -> Void
+    )?
     @ObservationIgnored var onMenuBarStateChanged: (@MainActor () -> Void)?
     @ObservationIgnored var onMiniConfirmStateChanged: (@MainActor () -> Void)?
     @ObservationIgnored var onPiPStateChanged: (@MainActor () -> Void)?
@@ -114,6 +129,16 @@ final class AgentMeterModel {
         preferredLaunchFamily = AgentFamily(rawValue: defaults.string(forKey: "preferredLaunchFamily") ?? "") ?? .claude
         preferredTerminalHost = PreferredTerminalHost(rawValue: defaults.string(forKey: "preferredTerminalHost") ?? "") ?? .auto
         pipCorner = PiPCorner(rawValue: defaults.string(forKey: "pipCorner") ?? "") ?? .bottomRight
+        togglePanelShortcut = Self.loadGlobalHotKeyShortcut(
+            from: defaults,
+            forKey: "togglePanelShortcut",
+            fallback: .defaultTogglePanel
+        )
+        jumpToMostUrgentShortcut = Self.loadGlobalHotKeyShortcut(
+            from: defaults,
+            forKey: "jumpToMostUrgentShortcut",
+            fallback: .defaultJumpToMostUrgent
+        )
         if let savedCmds = defaults.dictionary(forKey: "customLaunchCommands") as? [String: String] {
             customLaunchCommands = savedCmds
         }
@@ -140,6 +165,36 @@ final class AgentMeterModel {
             preventSleepWhileWorking = defaults.bool(forKey: "preventSleepWhileWorking")
         }
         applyLaunchAtLogin(launchAtLoginEnabled)
+    }
+
+    func resetGlobalHotKeyShortcuts() {
+        togglePanelShortcut = .defaultTogglePanel
+        jumpToMostUrgentShortcut = .defaultJumpToMostUrgent
+    }
+
+    private func notifyGlobalHotkeysPreferenceChanged() {
+        onGlobalHotkeysPreferenceChanged?(
+            globalHotkeysEnabled,
+            togglePanelShortcut,
+            jumpToMostUrgentShortcut
+        )
+    }
+
+    private func persistGlobalHotKeyShortcut(_ shortcut: GlobalHotKeyShortcut, forKey key: String) {
+        guard let data = try? JSONEncoder().encode(shortcut) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+
+    private static func loadGlobalHotKeyShortcut(
+        from defaults: UserDefaults,
+        forKey key: String,
+        fallback: GlobalHotKeyShortcut
+    ) -> GlobalHotKeyShortcut {
+        guard let data = defaults.data(forKey: key),
+              let shortcut = try? JSONDecoder().decode(GlobalHotKeyShortcut.self, from: data) else {
+            return fallback
+        }
+        return shortcut
     }
 
     func applyLaunchAtLogin(_ enabled: Bool) {
