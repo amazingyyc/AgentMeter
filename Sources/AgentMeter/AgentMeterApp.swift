@@ -438,20 +438,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async { [weak self] in
             self?.miniConfirmController?.hide(animated: false)
             NSApplication.shared.activate(ignoringOtherApps: true)
-            for window in NSApplication.shared.windows where window.isVisible {
-                if let button = Self.statusButton(in: window.contentView) {
-                    button.performClick(nil)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                        NSApplication.shared.activate(ignoringOtherApps: true)
-                        for win in NSApplication.shared.windows where win.isVisible {
-                            let className = NSStringFromClass(type(of: win))
-                            if !className.contains("StatusBar") && !className.contains("MiniConfirm") && !className.contains("PiPWindow") {
-                                win.makeKey()
-                            }
+            if let button = Self.visibleStatusBarButton() {
+                button.performClick(nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    NSApplication.shared.activate(ignoringOtherApps: true)
+                    for win in NSApplication.shared.windows where win.isVisible {
+                        let className = NSStringFromClass(type(of: win))
+                        if !className.contains("StatusBar") && !className.contains("MiniConfirm") && !className.contains("PiPWindow") {
+                            win.makeKey()
                         }
                     }
-                    return
                 }
+                return
             }
             self?.panelController?.showPanel()
         }
@@ -460,19 +458,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func togglePanel() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            if self.panelController?.isPanelVisible == true {
+                self.panelController?.stop()
+                return
+            }
             let hasVisibleMenuWindow = NSApplication.shared.windows.contains { window in
                 guard window.isVisible else { return false }
                 let className = NSStringFromClass(type(of: window))
                 return !className.contains("StatusBar") && !className.contains("MiniConfirm") && !className.contains("PiPWindow")
             }
-            if hasVisibleMenuWindow || AgentMeterModel.shared.isPanelOpen {
-                for window in NSApplication.shared.windows where window.isVisible {
-                    let className = NSStringFromClass(type(of: window))
-                    if className.contains("StatusBar") || className.contains("MiniConfirm") || className.contains("PiPWindow") { continue }
-                    window.orderOut(nil)
+            if hasVisibleMenuWindow {
+                // MenuBarExtra owns its presentation state, so toggle it through its status item.
+                if let button = Self.visibleStatusBarButton() {
+                    button.performClick(nil)
+                } else {
+                    for window in NSApplication.shared.windows where window.isVisible {
+                        let className = NSStringFromClass(type(of: window))
+                        if className.contains("StatusBar") || className.contains("MiniConfirm") || className.contains("PiPWindow") { continue }
+                        window.orderOut(nil)
+                    }
+                    AgentMeterModel.shared.panelDidClose()
                 }
-                self.panelController?.stop()
-                AgentMeterModel.shared.panelDidClose()
             } else {
                 self.openPanel()
             }
@@ -502,6 +508,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let button = view as? NSStatusBarButton { return button }
         for child in view.subviews {
             if let button = statusButton(in: child) { return button }
+        }
+        return nil
+    }
+
+    private static func visibleStatusBarButton() -> NSStatusBarButton? {
+        for window in NSApplication.shared.windows where window.isVisible {
+            let className = NSStringFromClass(type(of: window))
+            guard className.contains("StatusBar") else { continue }
+            if let button = statusButton(in: window.contentView) {
+                return button
+            }
         }
         return nil
     }
