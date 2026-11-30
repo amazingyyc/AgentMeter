@@ -414,10 +414,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GlobalHotKeyManager.shared.onJumpMostUrgent = {
             AgentMeterModel.shared.jumpToMostUrgentAgentSession()
         }
-        AgentMeterModel.shared.onGlobalHotkeysPreferenceChanged = { enabled in
-            GlobalHotKeyManager.shared.setEnabled(enabled)
+        GlobalHotKeyManager.shared.onRegistrationStatusChanged = { failed in
+            AgentMeterModel.shared.globalHotkeyRegistrationFailed = failed
         }
-        GlobalHotKeyManager.shared.setEnabled(AgentMeterModel.shared.globalHotkeysEnabled)
+        AgentMeterModel.shared.onGlobalHotkeysPreferenceChanged = {
+            enabled,
+            togglePanelShortcut,
+            jumpToMostUrgentShortcut in
+            GlobalHotKeyManager.shared.configure(
+                enabled: enabled,
+                togglePanelShortcut: togglePanelShortcut,
+                jumpToMostUrgentShortcut: jumpToMostUrgentShortcut
+            )
+        }
+        GlobalHotKeyManager.shared.configure(
+            enabled: AgentMeterModel.shared.globalHotkeysEnabled,
+            togglePanelShortcut: AgentMeterModel.shared.togglePanelShortcut,
+            jumpToMostUrgentShortcut: AgentMeterModel.shared.jumpToMostUrgentShortcut
+        )
 
         let center = NSWorkspace.shared.notificationCenter
         workspaceObservers = [
