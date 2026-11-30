@@ -44,6 +44,23 @@ A native macOS menu bar CLI Agent monitor for **[Rex](https://www.superlogical.c
 - **[Rex](https://www.superlogical.com/)** or **[Ghostty](https://ghostty.org/)** terminal
 - Swift 6.0+ (Xcode Command Line Tools)
 
+## Install with Homebrew
+
+Install the latest signed release on macOS 14 or later:
+
+```sh
+brew install --cask amazingyyc/AgentMeter/amazingyyc-agent-meter
+```
+
+The cask selects the Apple Silicon or Intel release automatically. To upgrade to
+the latest release, run:
+
+```sh
+brew upgrade --cask --greedy amazingyyc/AgentMeter/amazingyyc-agent-meter
+```
+
+See [Homebrew release setup](docs/homebrew.md) for maintainer requirements.
+
 ## Build & Run
 
 Build the `.app` bundle and open it:
